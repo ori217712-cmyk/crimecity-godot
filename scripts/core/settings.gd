@@ -24,7 +24,19 @@ var values := {
 	"fullscreen": false,
 	"show_fps": true,
 	"time_scale": 60.0,     # game seconds per real second for the day/night cycle
+	"speed_units": "kmh",   # kmh | mph
+	"show_hud": true,
+	"show_minimap": true,
+	"cam_distance": 3.4,    # on-foot third-person camera distance (m)
+	"car_cam_distance": 6.2,
+	"car_cam_autocenter": true,
+	"traffic_density": 1.0,
+	"ped_density": 1.0,
+	"show_hints": true,
 }
+
+## Player key overrides: action -> ["k<physical keycode>" | "m<mouse button>", ...]. Empty = defaults.
+var keybinds := {}
 
 func _ready() -> void:
 	load_settings()
@@ -34,11 +46,16 @@ func load_settings() -> void:
 	if cfg.load(PATH) == OK:
 		for k in values.keys():
 			values[k] = cfg.get_value("settings", k, values[k])
+		if cfg.has_section("keys"):
+			for a in cfg.get_section_keys("keys"):
+				keybinds[a] = cfg.get_value("keys", a, [])
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	for k in values.keys():
 		cfg.set_value("settings", k, values[k])
+	for a in keybinds.keys():
+		cfg.set_value("keys", a, keybinds[a])
 	cfg.save(PATH)
 
 func get_v(key: String):

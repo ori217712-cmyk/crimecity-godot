@@ -34,3 +34,11 @@
 - Draw calls 4030 to about 1650: traffic signals used six meshes and three unique materials per head (about 1900 draws for the city); now one merged body mesh plus one lamp mesh with three shared state materials. Cars (about 250 with parked ones) drop out past 190 m.
 - Flat ground no longer casts shadows; outskirts use a darker field material; park grass less saturated.
 - Known: the Compatibility renderer draws the physical sky grey. Forward+ is the target renderer.
+
+## Round 5: first player feedback
+- Car entry never worked with the key: the F press that put the player in the car was also seen by the car in the same frame, which put the player straight back out. Both directions are now guarded, and a shop, home or respray prompt takes the key first. Tested on the starter car and a parked car.
+- Map: Tab (or M) opens a full-screen, north-up map of the whole city with the player arrow.
+- Arms: the retargeted mocap arms folded across the chest. Arms are now posed by IK: hanging at the sides, swinging with the opposite leg; the aim pose is unchanged.
+- Character creator on New Game: 13 bodies, outfit and hair colours, preview turntable; then Story (mission 1 starts at once, with a marker on the nearest car) or Free Roam (pause menu toggles the story).
+- Settings: key rebinding for every action, Gameplay tab (speed units, HUD, minimap, hints, camera distances, car camera re-centre, traffic and pedestrian density).
+- `Play Harbor City.bat` starts the game without the editor.

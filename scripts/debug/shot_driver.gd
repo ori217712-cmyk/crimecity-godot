@@ -53,6 +53,10 @@ const PLANS := {
 		[0, "teleport_parked", ""], [20, "tap", "interact"], [10, "check", "entered_by_key"], [20, "tap", "interact"], [10, "check", "exited_by_key"], [0, "quit", ""]],
 	"bigmap": [[1, "play", ""], [20, "tap", "map"], [40, "shot", "m1_open"], [0, "tap", "map"], [30, "shot", "m2_closed"], [0, "quit", ""]],
 	"aimprobe": [[1, "play", ""], [10, "weapon", ""], [0, "hold", "aim"], [10, "probe_aim", ""], [10, "probe_aim", ""], [20, "probe_aim", ""], [0, "quit", ""]],
+	"creator": [[5, "open_creator", ""], [20, "shot", "n1_creator"], [0, "creator_body", "3"], [0, "creator_color", "top:8a1f1f"],
+		[0, "creator_color", "bottom:1f3f8a"], [0, "creator_color", "hair:b08a4f"], [20, "shot", "n2_custom"], [0, "creator_done", "story"],
+		[40, "shot", "n3_story_start"], [0, "check", "story_active"], [0, "quit", ""]],
+	"settings": [[5, "open_settings", ""], [0, "settings_tab", "2"], [10, "shot", "t1_gameplay"], [0, "settings_tab", "3"], [10, "shot", "t2_controls"], [0, "quit", ""]],
 	"sig": [[1, "play", ""], [30, "cam", "junction"], [10, "shot", "g1_junction"], [0, "time", "21.5"], [20, "shot", "g2_junction_night"], [0, "selftest", ""], [5, "quit", ""]],
 	"census": [[1, "play", ""], [30, "census", ""], [0, "quit", ""]],
 	"map": [[1, "play", ""], [20, "cam", "map"], [10, "shot", "city_map"], [0, "time", "13.0"], [0, "quit", ""]],
@@ -62,7 +66,7 @@ const PLANS := {
 		[0, "enter_car", ""], [10, "check", "mission_step1"], [0, "car_to_objective", ""], [15, "check", "mission_passed"],
 		[0, "goto_place", "gun"], [10, "tap", "interact"], [10, "check", "bought_ammo"],
 		[0, "money", "50000"], [0, "goto_place", "home"], [10, "tap", "interact"], [10, "check", "owns_home"],
-		[0, "check", "save_file"], [0, "wanted", "2"], [0, "goto_place", "spray"], [10, "tap", "interact"], [10, "check", "spray_cleared"],
+		[0, "check", "save_file"], [0, "wanted", "2"], [0, "goto_place", "spray"], [10, "tap", "interact"], [10, "check", "spray_cleared"], [0, "check", "still_in_car"],
 		[0, "exit_car", ""], [30, "wanted", "1"], [0, "spawn_cop", ""], [3000, "check", "busted"],
 		[0, "quit", ""]],
 	# Everything in one run: the software renderer spends minutes compiling pipelines per launch.
@@ -180,6 +184,23 @@ func _process(delta: float) -> void:
 				printerr("AXIS ", bn, " y.dot=", gp.basis.y.normalized().dot(axis), " x.dot=", gp.basis.x.normalized().dot(axis), " z.dot=", gp.basis.z.normalized().dot(axis))
 			printerr("AIM w=", pl.visual.aim_mod.weight, " aim_dir=", pl.visual.aim_mod.aim_dir, " body_fwd=", fwd,
 				" sh->hand=", (hd - sh).normalized(), " len=", (hd - sh).length(), " sh->el=", (el - sh).normalized(), " R_shoulder_minus_L=", (sh - lsh))
+		"open_settings":
+			main.menus.main_panel.visible = false
+			main.menus._open_settings(false)
+		"settings_tab":
+			var tc: TabContainer = main.menus.settings_panel.find_children("*", "TabContainer", true, false)[0]
+			tc.current_tab = int(s[2])
+		"open_creator":
+			main.menus.main_panel.visible = false
+			Game.new_game()
+			main.menus._open_creator()
+		"creator_body":
+			main.menus.creator._set_body(int(s[2]))
+		"creator_color":
+			var kv: PackedStringArray = String(s[2]).split(":")
+			main.menus.creator._set_color(kv[0], kv[1])
+		"creator_done":
+			main.menus.creator.done.emit(s[2] == "story")
 		"headlights":
 			main.world.player.in_vehicle.set_headlights(true)
 		"time":
@@ -340,6 +361,10 @@ func _check(what: String) -> void:
 	match what:
 		"exited_by_key":
 			ok = pl.in_vehicle == null and pl.visible; info = "in_vehicle %s" % [pl.in_vehicle]
+		"story_active":
+			ok = mm.active and Game.appearance.model == "ped_04" and not Game.free_roam; info = "active %s model %s" % [mm.active, Game.appearance.model]
+		"still_in_car":
+			ok = pl.in_vehicle != null; info = "in_vehicle %s" % [pl.in_vehicle]
 		"entered_by_key":
 			ok = pl.in_vehicle != null; info = "in_vehicle %s" % [pl.in_vehicle]
 		"missions_idle":

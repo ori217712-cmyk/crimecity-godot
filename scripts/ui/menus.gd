@@ -10,6 +10,8 @@ var main_panel: Control
 var pause_panel: Control
 var settings_panel: Control
 var _from_pause := false
+var story_btn: Button
+var creator: Control
 var accent := Color(0.95, 0.72, 0.2)
 
 func _ready() -> void:
@@ -96,7 +98,7 @@ func _build_main() -> Control:
 	box.add_child(_btn("New Game", func():
 		Game.new_game()
 		main_panel.visible = false
-		play_pressed.emit()))
+		_open_creator()))
 	box.add_child(_btn("Settings", func(): _open_settings(false)))
 	box.add_child(_btn("Quit", func(): get_tree().quit()))
 	var foot := _l("Assets: Poly Haven (CC0), MakeHuman (CC0), CMU Graphics Lab Motion Capture Database.", 15, Color(1, 1, 1, 0.55))
@@ -104,6 +106,33 @@ func _build_main() -> Control:
 	foot.offset_left = 110; foot.offset_top = -50
 	root.add_child(foot)
 	return root
+
+func _update_story_btn() -> void:
+	if story_btn:
+		story_btn.text = "Story missions: " + ("Off (free roam)" if Game.free_roam else "On")
+
+func _toggle_story() -> void:
+	Game.free_roam = not Game.free_roam
+	if Game.world and Game.world.get("missions"):
+		Game.world.missions.set_enabled(not Game.free_roam)
+	_update_story_btn()
+
+func _open_creator() -> void:
+	if creator == null:
+		creator = CharacterCreator.new()
+		creator.font = font
+		creator.accent = accent
+		add_child(creator)
+		creator.back.connect(func():
+			creator.visible = false
+			main_panel.visible = true)
+		creator.done.connect(func(story: bool):
+			Game.free_roam = not story
+			Game.story_autostart = story
+			creator.visible = false
+			play_pressed.emit())
+	creator.visible = true
+	creator.refresh()
 
 func _build_pause() -> Control:
 	var root := Control.new()
@@ -117,17 +146,21 @@ func _build_pause() -> Control:
 	var sp := Control.new(); sp.custom_minimum_size = Vector2(0, 30)
 	box.add_child(sp)
 	box.add_child(_btn("Resume", func(): set_paused(false)))
+	story_btn = _btn("", _toggle_story)
+	_update_story_btn()
+	box.add_child(story_btn)
 	box.add_child(_btn("Settings", func(): _open_settings(true)))
 	box.add_child(_btn("Quit to menu", func():
 		set_paused(false)
 		quit_to_menu.emit()))
 	box.add_child(_btn("Quit game", func(): get_tree().quit()))
-	var help := _l("WASD move/drive  ·  Mouse look  ·  Shift sprint  ·  Space jump/handbrake\nF enter/exit vehicle  ·  Q switch weapon  ·  RMB aim  ·  LMB attack/shoot  ·  R reload\nV first/third person  ·  L headlights  ·  H horn  ·  0 self-test  ·  Esc pause", 18, Color(1, 1, 1, 0.75))
+	var help := _l("WASD move/drive  ·  Mouse look  ·  Shift sprint  ·  Space jump/handbrake\nF enter/exit vehicle  ·  Q switch weapon  ·  RMB aim  ·  LMB attack/shoot  ·  R reload\nV first/third person  ·  Tab or M map  ·  L headlights  ·  H horn  ·  Esc pause\nAll keys can be changed in Settings > Controls.", 18, Color(1, 1, 1, 0.75))
 	help.position = Vector2(110, 760)
 	root.add_child(help)
 	return root
 
 func set_paused(p: bool) -> void:
+	_update_story_btn()
 	Game.paused = p
 	get_tree().paused = p
 	pause_panel.visible = p
@@ -150,6 +183,32 @@ func _open_settings(from_pause: bool) -> void:
 	_refresh_settings()
 
 var _rows := {}
+var _bind_buttons := {}
+var _capture_action := ""
+var _capture_button: Button
+
+func _start_capture(action: String, b: Button) -> void:
+	_capture_action = action
+	_capture_button = b
+	b.text = "Press a key..."
+
+func _input(event: InputEvent) -> void:
+	if _capture_action == "":
+		return
+	var pressed: bool = (event is InputEventKey and event.pressed and not event.echo) or (event is InputEventMouseButton and event.pressed)
+	if not pressed:
+		return
+	get_viewport().set_input_as_handled()
+	if event is InputEventKey and (event as InputEventKey).physical_keycode == KEY_ESCAPE:
+		_capture_action = ""
+		_refresh_settings()
+		return
+	# The click that started the capture arrives as a release first; any new press binds.
+	var code := Game.code_from_event(event)
+	if code != "":
+		Game.rebind(_capture_action, code)
+	_capture_action = ""
+	_refresh_settings()
 
 func _build_settings() -> Control:
 	var root := Control.new()
@@ -183,9 +242,38 @@ func _build_settings() -> Control:
 	_slider(disp, "fov", "Field of view", 55.0, 95.0, 1.0)
 	_toggle(disp, "show_fps", "Show FPS")
 	_slider(disp, "time_scale", "Day length (game min per real sec)", 0.0, 240.0, 5.0)
+	var gp := _page(tabs, "Gameplay")
+	_option(gp, "speed_units", "Speed units", ["km/h", "mph"], func(i): Settings.set_v("speed_units", ["kmh", "mph"][i]), ["kmh", "mph"])
+	_toggle(gp, "show_hud", "Show HUD")
+	_toggle(gp, "show_minimap", "Show minimap")
+	_toggle(gp, "show_hints", "Show button hints")
+	_slider(gp, "cam_distance", "Camera distance on foot (m)", 2.0, 6.0, 0.1)
+	_slider(gp, "car_cam_distance", "Camera distance in car (m)", 4.0, 10.0, 0.1)
+	_toggle(gp, "car_cam_autocenter", "Car camera re-centres behind car")
+	_slider(gp, "traffic_density", "Traffic density", 0.25, 1.5, 0.05)
+	_slider(gp, "ped_density", "Pedestrian density", 0.25, 1.5, 0.05)
 	var ctl := _page(tabs, "Controls")
 	_slider(ctl, "mouse_sensitivity", "Mouse sensitivity", 0.05, 1.0, 0.01)
 	_toggle(ctl, "invert_y", "Invert mouse Y")
+	ctl.add_child(_l("Key bindings: click a key, then press the new key or mouse button. Esc cancels.", 18, Color(1, 1, 1, 0.7)))
+	for pair in Game.ACTION_NAMES:
+		var h := _row(ctl, pair[1])
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(300, 40)
+		b.add_theme_font_override("font", font)
+		b.add_theme_font_size_override("font_size", 20)
+		var action: String = pair[0]
+		b.pressed.connect(func(): _start_capture(action, b))
+		h.add_child(b)
+		_bind_buttons[action] = b
+	var rb := Button.new()
+	rb.text = "Reset all keys to default"
+	rb.custom_minimum_size = Vector2(300, 44)
+	rb.add_theme_font_size_override("font_size", 20)
+	rb.pressed.connect(func():
+		Game.reset_bindings()
+		_refresh_settings())
+	ctl.add_child(rb)
 	var aud := _page(tabs, "Audio")
 	_slider(aud, "master_volume", "Master volume", 0.0, 1.0, 0.01)
 	outer.add_child(_btn("Back", func():
@@ -197,12 +285,17 @@ func _build_settings() -> Control:
 	return root
 
 func _page(tabs: TabContainer, name: String) -> VBoxContainer:
+	var sc := ScrollContainer.new()
+	sc.name = name
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(sc)
 	var m := MarginContainer.new()
-	m.name = name
+	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	m.add_theme_constant_override("margin_left", 24)
 	m.add_theme_constant_override("margin_top", 18)
 	m.add_theme_constant_override("margin_right", 24)
-	tabs.add_child(m)
+	m.add_theme_constant_override("margin_bottom", 18)
+	sc.add_child(m)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	m.add_child(v)
@@ -249,6 +342,8 @@ func _slider(parent: Control, key: String, label: String, lo: float, hi: float, 
 	_rows[key] = s
 
 func _refresh_settings() -> void:
+	for action in _bind_buttons.keys():
+		(_bind_buttons[action] as Button).text = Game.binding_text(action)
 	for key in _rows.keys():
 		var w = _rows[key]
 		var v = Settings.get_v(key)

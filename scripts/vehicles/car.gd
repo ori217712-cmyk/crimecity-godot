@@ -324,7 +324,7 @@ func _player_input() -> void:
 		AudioFx.horn(global_position)
 	# The F press that put the player in this car must not also take them out (same frame).
 	if Input.is_action_just_pressed("interact") and Game.player and Game.player.in_vehicle == self \
-			and Engine.get_physics_frames() > _entered_frame + 2:
+			and Engine.get_physics_frames() > _entered_frame + 2 and not Game.place_prompt_active():
 		if absf(forward_speed()) < 4.0:
 			Game.player.exit_vehicle()
 

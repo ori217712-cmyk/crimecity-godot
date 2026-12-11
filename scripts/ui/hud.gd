@@ -68,8 +68,11 @@ func _bar(color: Color) -> ProgressBar:
 	b.add_theme_stylebox_override("fill", fg)
 	return b
 
+var hud_root: Control
+
 func _build() -> void:
 	var root := Control.new()
+	hud_root = root
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
@@ -252,16 +255,19 @@ func _process(_delta: float) -> void:
 		arrow.rotation = -(fy - player.cam_rig.yaw)
 	lbl_time.text = world.day_night.time_string()
 	if player.in_vehicle:
-		lbl_speed.text = "%d km/h" % int(absf(player.in_vehicle.forward_speed()) * 3.6)
+		var mps := absf(player.in_vehicle.forward_speed())
+		lbl_speed.text = ("%d mph" % int(mps * 2.237)) if Settings.get_v("speed_units") == "mph" else ("%d km/h" % int(mps * 3.6))
 	else:
 		lbl_speed.text = ""
 	crosshair.visible = player.aiming and player.in_vehicle == null
 	crosshair.queue_redraw()
 	lbl_prompt.text = places.prompt if places else ""
-	if player.in_vehicle == null:
+	hud_root.visible = Settings.get_v("show_hud") or map_zoomed
+	mm_panel.visible = Settings.get_v("show_minimap") or map_zoomed
+	if player.in_vehicle == null and Settings.get_v("show_hints") and lbl_prompt.text == "":
 		for c in get_tree().get_nodes_in_group("cars"):
 			if (c as Car).driver_door_position().distance_to(player.global_position) < 3.5:
-				lbl_prompt.text = "Press F to enter vehicle"
+				lbl_prompt.text = "Press %s to enter vehicle" % Game.binding_text("interact").split(" / ")[0]
 				break
 	if Settings.get_v("show_fps"):
 		lbl_fps.text = "%d FPS" % Engine.get_frames_per_second()

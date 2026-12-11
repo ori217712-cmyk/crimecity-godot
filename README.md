@@ -22,25 +22,35 @@ Open the folder in Godot 4.5.1 and press F5, or:
 
     godot --path .
 
+## How to play (Windows)
+
+1. Download Godot 4.5.1 (64-bit Windows) from godotengine.org/download/archive. Unzip it.
+2. Copy the Godot .exe into this game folder, next to `Play Harbor City.bat`.
+3. Double-click `Play Harbor City.bat`. The first start prepares the game files and takes a few minutes.
+
+New Game opens the character creator: pick a body, colour the outfit and hair, then choose
+Story (mission 1 starts at once) or Free Roam (no missions; turn the story on from the pause menu).
+
 ## Controls
+
+All keys can be changed in Settings > Controls.
 
 | Action | Key |
 | --- | --- |
-| Move | W A S D |
+| Move / drive | W A S D |
 | Sprint | Shift |
 | Jump | Space |
 | Punch / shoot | Left mouse |
 | Aim | Right mouse |
 | Weapon cycle | Q |
 | Reload | R |
-| Enter / exit car | F or E |
+| Enter / exit car, use shops | F or E |
 | Handbrake | Space (in car) |
 | Horn | H |
 | Headlights | L |
 | Camera (3rd / 1st person) | V |
+| Map | Tab or M |
 | Pause | Esc or P |
-| Map | Tab |
-| Self test | 0 |
 
 ## Layout
 

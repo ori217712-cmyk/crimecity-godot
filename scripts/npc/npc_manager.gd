@@ -20,6 +20,8 @@ func _physics_process(delta: float) -> void:
 	if _t < 0.5:
 		return
 	_t = 0.0
+	max_peds = int(round(26.0 * float(Settings.get_v("ped_density"))))
+	max_cars = int(round(16.0 * float(Settings.get_v("traffic_density"))))
 	var pp: Vector3 = Game.player.global_position
 	if Game.player.in_vehicle:
 		pp = Game.player.in_vehicle.global_position

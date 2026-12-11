@@ -44,7 +44,11 @@ func _ready() -> void:
 	add_child(cs)
 	visual = HumanVisual.new()
 	add_child(visual)
-	visual.load_model("res://assets/characters/player.glb")
+	var model_name: String = Game.appearance.get("model", "player")
+	if not ResourceLoader.exists("res://assets/characters/%s.glb" % model_name):
+		model_name = "player"
+	visual.load_model("res://assets/characters/%s.glb" % model_name)
+	visual.apply_appearance(Game.appearance)
 	_attach_gun()
 	Game.player = self
 
@@ -128,7 +132,7 @@ func _physics_process(delta: float) -> void:
 		_emit_weapon()
 	if Input.is_action_just_pressed("reload"):
 		_reload()
-	if Input.is_action_just_pressed("interact") and Engine.get_physics_frames() > _exited_frame + 2:
+	if Input.is_action_just_pressed("interact") and Engine.get_physics_frames() > _exited_frame + 2 and not Game.place_prompt_active():
 		_try_enter_vehicle()
 
 func _emit_weapon() -> void:
@@ -217,7 +221,8 @@ func enter_vehicle(car: Car) -> void:
 	process_mode = Node.PROCESS_MODE_DISABLED
 	car.set_player_driver(true)
 	cam_rig.follow_car(car)
-	Game.message("Press F to exit")
+	if Settings.get_v("show_hints"):
+		Game.message("Press %s to exit" % Game.binding_text("interact").split(" / ")[0])
 
 var _exited_frame := -100
 

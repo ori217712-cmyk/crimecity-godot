@@ -99,7 +99,7 @@ func _process(delta: float) -> void:
 			if mode == Mode.FOOT_3P:
 				_follow = _follow.lerp(target, 1.0 - exp(-18.0 * delta))
 				pivot.global_position = _follow + Vector3(0, 1.6, 0)
-				var want_len := 1.6 if aiming else 3.4
+				var want_len := 1.6 if aiming else float(Settings.get_v("cam_distance"))
 				_arm_len = lerpf(_arm_len, want_len, 1.0 - exp(-10.0 * delta))
 				arm.spring_length = _arm_len
 				var side := 0.55 if aiming else 0.35
@@ -122,13 +122,13 @@ func _process(delta: float) -> void:
 			var car_yaw := atan2(fwd.x, fwd.z) + PI
 			var spd := car.linear_velocity.length()
 			# Auto-centre behind the car after 1.2 s without mouse input, faster at speed.
-			if _last_mouse > 1.2 and spd > 2.0:
+			if _last_mouse > 1.2 and spd > 2.0 and Settings.get_v("car_cam_autocenter"):
 				yaw = lerp_angle(yaw, car_yaw, 1.0 - exp(-(1.5 + spd * 0.06) * delta))
 				pitch = lerpf(pitch, -0.18, 1.0 - exp(-2.0 * delta))
 			pivot.global_position = target + Vector3(0, 1.5, 0)
 			pivot.rotation = Vector3(pitch, yaw, 0)
 			arm.position = Vector3.ZERO
-			arm.spring_length = 6.2 if not car.is_large else 7.5
+			arm.spring_length = float(Settings.get_v("car_cam_distance")) + (1.3 if car.is_large else 0.0)
 			# FOV widens with time spent fast, not with instantaneous speed.
 			var fast := clampf((spd - 18.0) / 25.0, 0.0, 1.0)
 			_fov = lerpf(_fov, base_fov + 10.0 * fast, 1.0 - exp(-1.2 * delta))

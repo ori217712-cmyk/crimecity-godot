@@ -163,6 +163,10 @@ func start_game() -> void:
 	missions.objective_changed.connect(hud.set_objective)
 	missions.index = Game.mission_index
 	missions.setup(city)
+	missions.set_enabled(not Game.free_roam)
+	if Game.story_autostart:
+		Game.story_autostart = false
+		missions.start_now()
 	places = Places.new()
 	add_child(places)
 	places.setup()

@@ -67,6 +67,47 @@ func _fix_materials(mi: MeshInstance3D) -> void:
 			m.alpha_scissor_threshold = 0.2
 			m.roughness = maxf(m.roughness, 0.6)
 
+const TOP_KEYS := ["shirt", "sweater", "jacket", "blouse", "polo", "hood", "suit", "top"]
+const BOTTOM_KEYS := ["jeans", "pants", "trouser", "skirt", "short_"]
+const SHOE_KEYS := ["shoe", "sneaker", "boot", "flats", "oxford"]
+
+## Which outfit slot a material belongs to: "top", "bottom", "shoes", "hair" or "".
+static func slot_of(mat_name: String) -> String:
+	var n := mat_name.to_lower()
+	for k in ["eyebrow", "eyelash", "eye", "body", "skin", "teeth", "tongue"]:
+		if n.contains(k) and not n.contains("shirt"):
+			return ""
+	for k in SHOE_KEYS:
+		if n.contains(k): return "shoes"
+	for k in BOTTOM_KEYS:
+		if n.contains(k): return "bottom"
+	for k in TOP_KEYS:
+		if n.contains(k): return "top"
+	for k in HAIR_KEYS:
+		if n.contains(k): return "hair"
+	return ""
+
+## Tint outfit slots on this instance only (per-instance override materials).
+## Texture colour is multiplied by the tint, so light garments take colour best.
+func apply_appearance(app: Dictionary) -> void:
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var m3 := mi as MeshInstance3D
+		for i in m3.mesh.get_surface_count():
+			var base := m3.mesh.surface_get_material(i) as StandardMaterial3D
+			if base == null:
+				continue
+			var slot := slot_of(base.resource_name)
+			var hex: String = String(app.get(slot, "")) if slot != "" else ""
+			if hex == "":
+				m3.set_surface_override_material(i, null)
+				continue
+			var dup := base.duplicate() as StandardMaterial3D
+			# Plain dyed fabric: the garment texture is often dark, and multiplying it by a
+			# colour stays dark, so the colour replaces the texture; the normal map keeps the weave.
+			dup.albedo_texture = null
+			dup.albedo_color = Color.html(hex)
+			m3.set_surface_override_material(i, dup)
+
 func play(name: String, blend := 0.2, speed := 1.0) -> void:
 	if dead:
 		return

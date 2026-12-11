@@ -19,6 +19,7 @@ var step_i := 0
 var step_t := 0.0
 var target: Pedestrian
 var marker: Node3D        # start marker or current destination
+var enabled := true       # false in free roam: no markers, no objectives
 var _beam_mat: StandardMaterial3D
 var _ring_mat: StandardMaterial3D
 
@@ -96,8 +97,30 @@ func _clear_marker() -> void:
 		marker.queue_free()
 	marker = null
 
+## Free roam turns the story off; an active mission is abandoned without penalty.
+func set_enabled(on: bool) -> void:
+	enabled = on
+	if not on:
+		if active:
+			active = false
+			if target and is_instance_valid(target):
+				target.queue_free()
+			target = null
+		_clear_marker()
+		objective_changed.emit("")
+	else:
+		_show_start()
+
+## Story mode from the New Game screen: begin the next mission where the player stands.
+func start_now() -> void:
+	if enabled and not active and index < missions.size():
+		_begin()
+
 func _show_start() -> void:
 	_clear_marker()
+	if not enabled:
+		objective_changed.emit("")
+		return
 	if index >= missions.size():
 		objective_changed.emit("")
 		return
@@ -112,7 +135,7 @@ func _player_pos() -> Vector3:
 	return p.global_position
 
 func _process(delta: float) -> void:
-	if Game.paused or Game.player == null or (Game.player as Player).dead:
+	if not enabled or Game.paused or Game.player == null or (Game.player as Player).dead:
 		return
 	var pp := _player_pos()
 	if not active:
@@ -137,6 +160,8 @@ func _process(delta: float) -> void:
 		"in_car":
 			if Game.player.in_vehicle != null:
 				_next_step()
+			else:
+				_mark_nearest_car(pp)
 		"kill":
 			if target == null or not is_instance_valid(target) or target.state == Pedestrian.S.DEAD:
 				target = null
@@ -147,6 +172,25 @@ func _process(delta: float) -> void:
 		"lose_cops":
 			if Game.wanted == 0:
 				_next_step()
+
+## Keep a marker floating over the closest empty car, so "get a car" always has a target.
+func _mark_nearest_car(pp: Vector3) -> void:
+	var best: Car = null
+	var bd := 60.0
+	for c in get_tree().get_nodes_in_group("cars"):
+		var car := c as Car
+		if car.is_police or car.driver_ai != null:
+			continue
+		var d := car.global_position.distance_to(pp)
+		if d < bd:
+			bd = d; best = car
+	if best == null:
+		return
+	if marker == null or not is_instance_valid(marker) or marker.get_parent() != best:
+		_clear_marker()
+		marker = _make_marker(best.global_position, 2.6)
+		marker.reparent(best)
+		marker.position = Vector3(0, 0, 0)
 
 func _flat_dist(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
