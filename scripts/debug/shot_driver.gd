@@ -33,7 +33,7 @@ const PLANS := {
 		[0, "key", "camera_toggle"], [0, "release", "move_forward"], [0, "hold", "move_back"], [40, "shot", "car_brake"], [0, "quit", ""]],
 	"night": [[1, "play", ""], [0, "time", "21.5"], [40, "shot", "night_foot"], [0, "enter_car", ""], [0, "headlights", ""], [40, "shot", "night_car"], [0, "quit", ""]],
 	"aerial": [[1, "play", ""], [0, "aerial", ""], [30, "shot", "aerial"], [0, "quit", ""]],
-	"char": [[1, "play", ""], [20, "cam", "front"], [3, "shot", "c1_idle_front"], [0, "cam", "side"], [3, "shot", "c2_idle_side"],
+	"char": [[1, "play", ""], [20, "cam", "front"], [3, "shot", "c0_fists_front"], [0, "weapon", ""], [10, "cam", "front"], [3, "shot", "c1_idle_front"], [0, "cam", "side"], [3, "shot", "c2_idle_side"],
 		[0, "weapon", ""], [0, "hold", "aim"], [15, "cam", "front"], [3, "shot", "c3_aim_front"], [0, "cam", "side"], [3, "shot", "c4_aim_side"],
 		[0, "cam", "hand"], [3, "shot", "c5_aim_hand"], [0, "release", "aim"], [0, "cam", "off"],
 		[0, "hold", "move_forward"], [20, "cam", "side"], [3, "shot", "c6_jog_side"], [0, "quit", ""]],
@@ -52,6 +52,7 @@ const PLANS := {
 	"enter": [[1, "play", ""], [20, "to_car_door", ""], [5, "tap", "interact"], [10, "check", "entered_by_key"], [20, "tap", "interact"], [10, "check", "exited_by_key"],
 		[0, "teleport_parked", ""], [20, "tap", "interact"], [10, "check", "entered_by_key"], [20, "tap", "interact"], [10, "check", "exited_by_key"], [0, "quit", ""]],
 	"bigmap": [[1, "play", ""], [20, "tap", "map"], [40, "shot", "m1_open"], [0, "tap", "map"], [30, "shot", "m2_closed"], [0, "quit", ""]],
+	"aimprobe": [[1, "play", ""], [10, "weapon", ""], [0, "hold", "aim"], [10, "probe_aim", ""], [10, "probe_aim", ""], [20, "probe_aim", ""], [0, "quit", ""]],
 	"sig": [[1, "play", ""], [30, "cam", "junction"], [10, "shot", "g1_junction"], [0, "time", "21.5"], [20, "shot", "g2_junction_night"], [0, "selftest", ""], [5, "quit", ""]],
 	"census": [[1, "play", ""], [30, "census", ""], [0, "quit", ""]],
 	"map": [[1, "play", ""], [20, "cam", "map"], [10, "shot", "city_map"], [0, "time", "13.0"], [0, "quit", ""]],
@@ -156,6 +157,29 @@ func _process(delta: float) -> void:
 				if (c as Car).get_index() < pl.get_index() and (c as Car).driver_ai == null:
 					car = c; break
 			pl.global_position = car.driver_door_position() + Vector3(0, 0.3, 0)
+		"probe_aim":
+			var pl: Player = main.world.player
+			var sk: Skeleton3D = pl.visual.aim_mod.get_skeleton()
+			var g := sk.global_transform
+			var sh := g * sk.get_bone_global_pose(sk.find_bone("RightArm")).origin
+			var el := g * sk.get_bone_global_pose(sk.find_bone("RightForeArm")).origin
+			var hd := g * sk.get_bone_global_pose(sk.find_bone("RightHand")).origin
+			var lsh := g * sk.get_bone_global_pose(sk.find_bone("LeftArm")).origin
+			var fwd := -pl.global_transform.basis.z
+			for k in pl.visual.find_children("*", "Skeleton3D", true, false):
+				printerr("SKEL ", k.get_path(), " mods=", k.get_children().filter(func(x): return x is SkeletonModifier3D).map(func(x): return x.get_class() + ":" + x.name))
+			for k in pl.visual.find_children("*", "MeshInstance3D", true, false):
+				printerr("MESH ", k.name, " skel=", k.skeleton)
+			for k in pl.visual.find_children("*", "AnimationPlayer", true, false) + pl.visual.find_children("*", "AnimationTree", true, false):
+				printerr("ANIM ", k.get_path(), " cb=", k.callback_mode_process)
+			for bn in ["RightArm", "RightForeArm", "LeftArm"]:
+				var i := sk.find_bone(bn)
+				var child := sk.find_bone({"RightArm": "RightForeArm", "RightForeArm": "RightHand", "LeftArm": "LeftForeArm"}[bn])
+				var gp := sk.get_bone_global_pose(i)
+				var axis := (sk.get_bone_global_pose(child).origin - gp.origin).normalized()
+				printerr("AXIS ", bn, " y.dot=", gp.basis.y.normalized().dot(axis), " x.dot=", gp.basis.x.normalized().dot(axis), " z.dot=", gp.basis.z.normalized().dot(axis))
+			printerr("AIM w=", pl.visual.aim_mod.weight, " aim_dir=", pl.visual.aim_mod.aim_dir, " body_fwd=", fwd,
+				" sh->hand=", (hd - sh).normalized(), " len=", (hd - sh).length(), " sh->el=", (el - sh).normalized(), " R_shoulder_minus_L=", (sh - lsh))
 		"headlights":
 			main.world.player.in_vehicle.set_headlights(true)
 		"time":

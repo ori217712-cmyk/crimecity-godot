@@ -80,6 +80,7 @@ func locomotion(speed: float, aiming := false) -> void:
 	var suffix := ""
 	if aim_mod:
 		aim_mod.target_weight = 1.0 if aiming else 0.0
+		aim_mod.relax_target = 1.0
 	if speed < 0.15:
 		play("idle" + suffix, 0.25)
 	elif speed < 2.1:
@@ -95,11 +96,16 @@ func one_shot(name: String, speed := 1.0) -> float:
 	anim.play(name, 0.12)
 	anim.speed_scale = speed
 	current = name
+	if aim_mod:
+		aim_mod.relax_target = 0.0 if name == "punch" else 1.0
 	return anim.get_animation(name).length / speed
 
 func die() -> void:
 	if dead:
 		return
+	if aim_mod:
+		aim_mod.relax_target = 0.0
+		aim_mod.target_weight = 0.0
 	anim.play("fall", 0.15)
 	anim.speed_scale = 1.3
 	current = "fall"
