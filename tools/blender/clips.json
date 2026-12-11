@@ -1,0 +1,10 @@
+{
+ "idle":   {"file": "77_02", "loop": true, "min": 2.5, "max": 5.0},
+ "walk":   {"file": "02_01", "loop": true, "locomotion": true, "min": 0.9, "max": 1.4},
+ "run":    {"file": "09_01", "loop": true, "locomotion": true, "min": 0.55, "max": 0.9},
+ "jog":    {"file": "02_03", "loop": true, "locomotion": true, "min": 0.6, "max": 1.0},
+ "punch":  {"file": "02_05", "start": 1.0, "end": 2.6},
+ "jump":   {"file": "13_11", "start": 0.5, "end": 2.5},
+ "shoot":  {"file": "79_96", "start": 0.0, "end": 3.0},
+ "fall":   {"file": "85_15", "start": 0.0, "end": 4.0}
+}
