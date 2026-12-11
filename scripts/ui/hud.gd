@@ -7,6 +7,10 @@ var world: Node3D
 var player: Player
 var minimap_vp: SubViewport
 var map_zoomed := false
+var mm_panel: PanelContainer
+var mm_svc: SubViewportContainer
+var map_title: Label
+var _mm_saved := {}
 var minimap_cam: Camera3D
 var lbl_money: Label
 var lbl_time: Label
@@ -70,7 +74,7 @@ func _build() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	# Minimap bottom-left: circular-feel rounded panel with a live orthographic render.
-	var mm_panel := PanelContainer.new()
+	mm_panel = PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0, 0, 0, 0.6)
 	sb.set_corner_radius_all(10)
@@ -86,7 +90,13 @@ func _build() -> void:
 	root.add_child(mm_panel)
 	var mm_box := VBoxContainer.new()
 	mm_panel.add_child(mm_box)
+	map_title = _label(26)
+	map_title.text = "MAP   (Tab / M to close)"
+	map_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	map_title.visible = false
+	mm_box.add_child(map_title)
 	var svc := SubViewportContainer.new()
+	mm_svc = svc
 	svc.custom_minimum_size = Vector2(300, 200)
 	svc.stretch = true
 	mm_box.add_child(svc)
@@ -226,12 +236,20 @@ func _process(_delta: float) -> void:
 	var follow: Node3D = player if player.in_vehicle == null else player.in_vehicle
 	var p := follow.global_position
 	if Input.is_action_just_pressed("map"):
-		map_zoomed = not map_zoomed
-	minimap_cam.size = lerpf(minimap_cam.size, 720.0 if map_zoomed else 170.0, minf(1.0, _delta * 6.0))
-	minimap_cam.global_transform = Transform3D(Basis.from_euler(Vector3(-PI * 0.5, player.cam_rig.yaw, 0)), p + Vector3(0, 300, 0))
+		_set_map_open(not map_zoomed)
 	var arrow := minimap_vp.get_parent().get_node("Arrow") as Polygon2D
 	var fy := follow.rotation.y + (PI if player.in_vehicle else 0.0)
-	arrow.rotation = -(fy - player.cam_rig.yaw)
+	if map_zoomed:
+		# Whole city, north up, the arrow placed where the player is.
+		minimap_cam.size = 820.0
+		minimap_cam.global_transform = Transform3D(Basis.from_euler(Vector3(-PI * 0.5, 0, 0)), Vector3(0, 300, 0))
+		var k := mm_svc.custom_minimum_size.y / minimap_cam.size
+		arrow.position = mm_svc.custom_minimum_size * 0.5 + Vector2(p.x, p.z) * k
+		arrow.rotation = -fy
+	else:
+		minimap_cam.size = 170.0
+		minimap_cam.global_transform = Transform3D(Basis.from_euler(Vector3(-PI * 0.5, player.cam_rig.yaw, 0)), p + Vector3(0, 300, 0))
+		arrow.rotation = -(fy - player.cam_rig.yaw)
 	lbl_time.text = world.day_night.time_string()
 	if player.in_vehicle:
 		lbl_speed.text = "%d km/h" % int(absf(player.in_vehicle.forward_speed()) * 3.6)
@@ -249,6 +267,32 @@ func _process(_delta: float) -> void:
 		lbl_fps.text = "%d FPS" % Engine.get_frames_per_second()
 	else:
 		lbl_fps.text = ""
+
+## Full-screen map: the minimap panel grows to the middle of the screen.
+func _set_map_open(open: bool) -> void:
+	map_zoomed = open
+	map_title.visible = open
+	var vs := get_viewport().get_visible_rect().size
+	if _mm_saved.is_empty():
+		for k in ["anchor_left", "anchor_right", "anchor_top", "anchor_bottom", "offset_left", "offset_right", "offset_top", "offset_bottom"]:
+			_mm_saved[k] = mm_panel.get(k)
+	if open:
+		var h := vs.y * 0.82
+		var w := minf(vs.x * 0.85, h * 1.5)
+		mm_svc.custom_minimum_size = Vector2(w, h)
+		minimap_vp.size = Vector2i(int(w), int(h))
+		mm_panel.anchor_left = 0.5; mm_panel.anchor_right = 0.5
+		mm_panel.anchor_top = 0.5; mm_panel.anchor_bottom = 0.5
+		mm_panel.offset_left = -w * 0.5 - 4; mm_panel.offset_right = w * 0.5 + 4
+		mm_panel.offset_top = -h * 0.5 - 40; mm_panel.offset_bottom = h * 0.5 + 20
+	else:
+		mm_svc.custom_minimum_size = Vector2(300, 200)
+		minimap_vp.size = Vector2i(300, 200)
+		for k in _mm_saved:
+			mm_panel.set(k, _mm_saved[k])
+	var arrow := mm_svc.get_node("Arrow") as Polygon2D
+	arrow.position = mm_svc.custom_minimum_size * 0.5
+	arrow.scale = Vector2.ONE * (1.6 if open else 1.0)
 
 func set_objective(text: String) -> void:
 	if lbl_objective:

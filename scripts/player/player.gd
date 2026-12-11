@@ -128,7 +128,7 @@ func _physics_process(delta: float) -> void:
 		_emit_weapon()
 	if Input.is_action_just_pressed("reload"):
 		_reload()
-	if Input.is_action_just_pressed("interact"):
+	if Input.is_action_just_pressed("interact") and Engine.get_physics_frames() > _exited_frame + 2:
 		_try_enter_vehicle()
 
 func _emit_weapon() -> void:
@@ -219,7 +219,10 @@ func enter_vehicle(car: Car) -> void:
 	cam_rig.follow_car(car)
 	Game.message("Press F to exit")
 
+var _exited_frame := -100
+
 func exit_vehicle() -> void:
+	_exited_frame = Engine.get_physics_frames()
 	var car := in_vehicle
 	if car == null:
 		return

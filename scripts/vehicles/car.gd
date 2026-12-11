@@ -236,9 +236,12 @@ func set_interior_view(on: bool) -> void:
 func forward_speed() -> float:
 	return linear_velocity.dot(global_transform.basis.z)
 
+var _entered_frame := -100
+
 func set_player_driver(on: bool) -> void:
 	player_driving = on
 	if on:
+		_entered_frame = Engine.get_physics_frames()
 		driver_ai = null
 		sleeping = false
 	else:
@@ -319,7 +322,9 @@ func _player_input() -> void:
 		set_headlights(not headlights_on)
 	if Input.is_action_just_pressed("horn"):
 		AudioFx.horn(global_position)
-	if Input.is_action_just_pressed("interact") and Game.player and Game.player.in_vehicle == self:
+	# The F press that put the player in this car must not also take them out (same frame).
+	if Input.is_action_just_pressed("interact") and Game.player and Game.player.in_vehicle == self \
+			and Engine.get_physics_frames() > _entered_frame + 2:
 		if absf(forward_speed()) < 4.0:
 			Game.player.exit_vehicle()
 

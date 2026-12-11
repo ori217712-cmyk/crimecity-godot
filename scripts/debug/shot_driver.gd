@@ -49,6 +49,9 @@ const PLANS := {
 		[0, "time", "19.2"], [30, "shot", "s5_dusk"], [0, "time", "22.0"], [30, "shot", "s6_night"], [0, "quit", ""]],
 	"soak": [[1, "play", ""], [60, "weapon", ""], [0, "wanted", "3"], [0, "hold", "move_forward"], [1500, "release", "move_forward"],
 		[0, "enter_car", ""], [0, "hold", "move_forward"], [1500, "selftest", ""], [0, "quit", ""]],
+	"enter": [[1, "play", ""], [20, "to_car_door", ""], [5, "tap", "interact"], [10, "check", "entered_by_key"], [20, "tap", "interact"], [10, "check", "exited_by_key"],
+		[0, "teleport_parked", ""], [20, "tap", "interact"], [10, "check", "entered_by_key"], [20, "tap", "interact"], [10, "check", "exited_by_key"], [0, "quit", ""]],
+	"bigmap": [[1, "play", ""], [20, "tap", "map"], [40, "shot", "m1_open"], [0, "tap", "map"], [30, "shot", "m2_closed"], [0, "quit", ""]],
 	"sig": [[1, "play", ""], [30, "cam", "junction"], [10, "shot", "g1_junction"], [0, "time", "21.5"], [20, "shot", "g2_junction_night"], [0, "selftest", ""], [5, "quit", ""]],
 	"census": [[1, "play", ""], [30, "census", ""], [0, "quit", ""]],
 	"map": [[1, "play", ""], [20, "cam", "map"], [10, "shot", "city_map"], [0, "time", "13.0"], [0, "quit", ""]],
@@ -138,6 +141,21 @@ func _process(delta: float) -> void:
 				if best == null or (c as Car).global_position.distance_to(pl.global_position) < best.global_position.distance_to(pl.global_position):
 					best = c
 			pl.enter_vehicle(best)
+		"to_car_door":
+			var pl: Player = main.world.player
+			var best: Car = null
+			for c in get_tree().get_nodes_in_group("cars"):
+				if best == null or (c as Car).global_position.distance_to(pl.global_position) < best.global_position.distance_to(pl.global_position):
+					best = c
+			pl.global_position = best.driver_door_position() + Vector3(0.6, 0.3, 0)
+		"teleport_parked":
+			# A parked car: these are created before the player, so they process first in a frame.
+			var pl: Player = main.world.player
+			var car: Car = null
+			for c in get_tree().get_nodes_in_group("cars"):
+				if (c as Car).get_index() < pl.get_index() and (c as Car).driver_ai == null:
+					car = c; break
+			pl.global_position = car.driver_door_position() + Vector3(0, 0.3, 0)
 		"headlights":
 			main.world.player.in_vehicle.set_headlights(true)
 		"time":
@@ -296,6 +314,10 @@ func _check(what: String) -> void:
 	var ok := false
 	var info := ""
 	match what:
+		"exited_by_key":
+			ok = pl.in_vehicle == null and pl.visible; info = "in_vehicle %s" % [pl.in_vehicle]
+		"entered_by_key":
+			ok = pl.in_vehicle != null; info = "in_vehicle %s" % [pl.in_vehicle]
 		"missions_idle":
 			ok = not mm.active and mm.index == 0; info = "index %d active %s" % [mm.index, mm.active]
 			_ammo0 = int(pl.ammo.pistol)
